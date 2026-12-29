@@ -201,7 +201,11 @@ function look(az,el,ctr,rad,w,h,zoom=1){cam.aspect=w/h;const f=Math.tan(cam.fov*
 const views={crane:[.5,.7],dart:[.75,.5],boat:[.32,.4],swan:[.45,.35],whale:[.45,.35],masu:[.28,.82],fortune:[.35,.75],frog:[.7,.55]};
 const viewOf=(m,s)=>s.pose?views[m.id]:[0,1.02];
 const last=m=>m.steps[m.steps.length-1].subs.slice(-1)[0];
-function snap(m,s,t,w,h,dia,v=viewOf(m,s)){if(!R)return'';
+/* without WebGL: flat states as a drawing, 3D poses as a short note */
+function noGL(m,s,t,w,h){let g;if(s.pose){const z=Math.min(w/15,h/8);g=['3D picture,','needs WebGL'].map((x,i)=>`<text x="${w/2}" y="${h/2+(i?1.1:-.3)*z}" font-family="sans-serif" font-size="${z}" text-anchor="middle" fill="${INK}">${x}</text>`).join('')}
+  else{const P=[];for(const f of pose(s,t))for(const p of f.p)P.push([p.x,p.y]);const [X,Y,sc]=fitter(bounds(P),w,h,w*.06);g=flatFaces(m,s,t,X,Y,sc)}
+  return'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="${NS}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${g}</svg>`)}
+function snap(m,s,t,w,h,dia,v=viewOf(m,s)){if(!R)return noGL(m,s,t,w,h);
   const F=fill(m,s,t,dia),b=box(F),c=b.getCenter(new V3()),r=b.getSize(new V3()).length()/2;R.setPixelRatio(1);R.setSize(w,h,false);look(v[0],v[1],c,r*(dia?1.12:1.05),w,h);R.render(scene,cam);return canvas.toDataURL('image/png')}
 
 /* ---------- diagram ---------- */
@@ -234,7 +238,7 @@ function diagram(m,st,w,h){
   const s=st.subs[0];
   if(s.pose&&s.p0){const W=Math.round(w*2),H=Math.round(h*2),v=views[m.id],img=snap(m,s,0,W,H,true,v),A=pose(s,0),e=st.subs[st.subs.length-1],Z=pose(e,1);let best=null,bd=.05;
     A.forEach((f,i)=>f.p.forEach((p,j)=>{const d=p.distanceTo(Z[i].p[j]);if(d>bd){bd=d;best=[i,j]}}));let g='';
-    if(best&&!s.still){const F=pose(s,0);const pr=q=>{const c=q.clone().project(cam);return[(c.x+1)/2*w,(1-c.y)/2*h]},a=pr(F[best[0]].p[best[1]]),mid=pr(pose(s,.5)[best[0]].p[best[1]]),b=pr(Z[best[0]].p[best[1]]);
+    if(R&&best&&!s.still){const F=pose(s,0);const pr=q=>{const c=q.clone().project(cam);return[(c.x+1)/2*w,(1-c.y)/2*h]},a=pr(F[best[0]].p[best[1]]),mid=pr(pose(s,.5)[best[0]].p[best[1]]),b=pr(Z[best[0]].p[best[1]]);
       if(Math.hypot(b[0]-a[0],b[1]-a[1])>24){const an=Math.atan2(b[1]-mid[1],b[0]-mid[0]),d=`M${a.map(n2).join(' ')}Q${n2(2*mid[0]-(a[0]+b[0])/2)} ${n2(2*mid[1]-(a[1]+b[1])/2)} ${n2(b[0]-9*Math.cos(an))} ${n2(b[1]-9*Math.sin(an))}`;g=`<path d="${d}" fill="none" stroke="#fff" stroke-width="6" opacity=".85"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="2.3"/>`+head(b[0],b[1],an,14)}}
     return `<svg viewBox="0 0 ${w} ${h}"><image href="${img}" width="${w}" height="${h}"/>${g}</svg>`}
   const pts=[...s.V.map(v=>[v[0],v[1]])];for(const a of st.arrows)pts.push([a[0],a[1]],[a[2],a[3]]);
@@ -320,7 +324,7 @@ const ro=new ResizeObserver(()=>sheet());ro.observe($('dia'));
 const route=()=>{const h=location.hash.slice(1).match(/^([a-z]+)(?:-(\d+))?$/),m=h&&models.find(x=>x.id==h[1]);if(m)open(m.id,h[2]?h[2]-1:undefined);else home()};
 addEventListener('hashchange',route);
 fetch('models.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{models=d;const m=d.find(x=>x.id=='crane');hero={m,i:still?m.steps.length-1:3,c:LEAD,tl:m.steps.map(timeline)};route();requestAnimationFrame(frame);
-  if(!R)$('heroStage').textContent='3D needs WebGL, which this browser has turned off. The diagrams still work.'}).catch(e=>{console.error(e);$('grid').innerHTML='<p>The models could not be loaded. Reload the page to try again.</p>'});
+  if(!R){const off=(id,x)=>$(id).innerHTML=`<p style="padding:24px">3D needs WebGL, which this browser has turned off. ${x}</p>`;off('heroStage','The diagrams still work, except for steps that are 3D themselves.');off('stage','Follow the diagram and the text instead.')}}).catch(e=>{console.error(e);$('grid').innerHTML='<p>The models could not be loaded. Reload the page to try again.</p>'});
 globalThis.__o={open,go,snap,diagram,get models(){return models},set(c){clock=c;playing=false},get tl(){return[tl,total]}};
 }
 </script>
