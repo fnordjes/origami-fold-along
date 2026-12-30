@@ -40,3 +40,7 @@ A new model also needs a colour in `tint` in `index.html`, and a camera angle in
 
 - [three.js](https://threejs.org) r128, MIT licence (`vendor/three-LICENSE.txt`)
 - Zen Kaku Gothic New, SIL Open Font License (`vendor/fonts/LICENSE.txt`)
+
+## Licence
+
+[MIT](LICENSE). The third-party parts above keep their own licences.
